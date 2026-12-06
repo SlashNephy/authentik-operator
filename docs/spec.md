@@ -558,12 +558,16 @@ On versions where authentik's periodic cleanup is available, this processing can
   `Never` leaves it untouched (reason `Unmanaged`), and `IfMatch` adopts it only when its `key_type` matches `algorithm` (otherwise reason `AdoptionDiff`).
   There is no `Force`, because the generate API cannot regenerate an existing key, and overwriting the key material of a key that may be in use would replace the signature of every client at once.
 - `validityDays` and `subjectAltNames` are used only on creation and are not compared on adoption.
+- Several CRs with the same `spec.name` are resolved like CRs that share a slug (§3.2).
+  The CR that has recorded `status.uuid` wins, and otherwise the oldest one; the others become `Ready=False` (reason `Conflict`).
 
 **Drift**
 
 - `name` is managed like other fields and reverted when it is renamed in the UI.
 - When the key material is replaced in the UI and `key_type` no longer matches `algorithm`, the CR becomes `Ready=False` (reason `AlgorithmMismatch`).
   The operator does not regenerate the key, because doing so would replace the signature without notice.
+- When the recorded CertificateKeyPair was deleted outside the operator (404), it is generated again with a new key and a Warning Event (reason `Recreated`), as other objects are recreated (§3.3).
+  The deletion has already set the references of the Providers to null, and the new key restores an asymmetric signature once the Applications that reference the CR pick up the new UUID.
 
 **Rotation**
 
