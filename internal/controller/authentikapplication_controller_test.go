@@ -166,22 +166,23 @@ func newFixture(t *testing.T) *fixture {
 	require.NoError(t, k8sClient.Create(t.Context(), namespace))
 
 	recorder := events.NewFakeRecorder(100)
+	reconciler := &AuthentikApplicationReconciler{
+		Client:         indexedClient,
+		Scheme:         scheme,
+		Authentik:      c,
+		Markers:        NewMarkerCache(ownership.NewMarker(c, testRole), resyncInterval),
+		Resolver:       reference.NewResolver(c, k8sClient),
+		Recorder:       recorder,
+		ResyncInterval: resyncInterval,
+	}
 	return &fixture{
-		authentik: c,
-		reconciler: &AuthentikApplicationReconciler{
-			Client:         indexedClient,
-			Scheme:         scheme,
-			Authentik:      c,
-			Marker:         ownership.NewMarker(c, testRole),
-			Resolver:       reference.NewResolver(c, k8sClient),
-			Recorder:       recorder,
-			ResyncInterval: resyncInterval,
-		},
-		recorder:  recorder,
-		namespace: namespace.Name,
-		slug:      namespace.Name,
-		admins:    c.AddGroup("admins"),
-		bob:       c.AddUser("bob"),
+		authentik:  c,
+		reconciler: reconciler,
+		recorder:   recorder,
+		namespace:  namespace.Name,
+		slug:       namespace.Name,
+		admins:     c.AddGroup("admins"),
+		bob:        c.AddUser("bob"),
 	}
 }
 
@@ -583,7 +584,7 @@ func TestReconcileReattachesMarkersAfterRoleRecreation(t *testing.T) {
 	f.authentik.DeleteRole(role[0].Pk)
 	// Let the cached marker list expire, as it does at the next resync.
 	now := time.Now()
-	f.reconciler.markers().now = func() time.Time { return now.Add(resyncInterval) }
+	f.reconciler.Markers.now = func() time.Time { return now.Add(resyncInterval) }
 
 	_, again, err := f.reconcile(t, got)
 	require.NoError(t, err)

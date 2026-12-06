@@ -33,6 +33,7 @@ type Client interface {
 	OAuth2ProviderClient
 	PolicyBindingClient
 	OutpostClient
+	CertificateKeyPairClient
 	RBACClient
 	LookupClient
 }
@@ -86,6 +87,16 @@ type OutpostClient interface {
 	FindOutpostsByName(ctx context.Context, name string) ([]api.Outpost, error)
 	// SetOutpostProviders replaces the whole providers list of the Outpost.
 	SetOutpostProviders(ctx context.Context, uuid string, providers []int32) (*api.Outpost, error)
+}
+
+// CertificateKeyPairClient generates and manages CertificateKeyPairs (docs/spec.md §2.6). They are read through
+// LookupClient.
+type CertificateKeyPairClient interface {
+	GenerateCertificateKeyPair(ctx context.Context, request *api.CertificateGenerationRequest) (*api.CertificateKeyPair, error)
+	PatchCertificateKeyPair(ctx context.Context, uuid string, request *api.PatchedCertificateKeyPairRequest) (*api.CertificateKeyPair, error)
+	DeleteCertificateKeyPair(ctx context.Context, uuid string) error
+	// ListCertificateKeyPairUsers returns the objects that reference the CertificateKeyPair.
+	ListCertificateKeyPairUsers(ctx context.Context, uuid string) ([]api.UsedBy, error)
 }
 
 // RBACClient manages the ownership role and its object permissions (docs/spec.md §3.1).

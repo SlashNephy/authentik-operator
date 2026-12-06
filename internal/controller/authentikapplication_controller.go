@@ -24,7 +24,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -45,7 +44,6 @@ import (
 
 	"github.com/SlashNephy/authentik-operator/api/v1alpha1"
 	"github.com/SlashNephy/authentik-operator/internal/authentik"
-	"github.com/SlashNephy/authentik-operator/internal/ownership"
 	"github.com/SlashNephy/authentik-operator/internal/reference"
 	"github.com/SlashNephy/authentik-operator/internal/retry"
 )
@@ -69,16 +67,15 @@ type AuthentikApplicationReconciler struct {
 	client.Client
 	Scheme    *runtime.Scheme
 	Authentik authentik.Client
-	Marker    *ownership.Marker
-	Resolver  *reference.Resolver
-	Recorder  events.EventRecorder
+	// Markers is the marker cache shared with the other reconcilers.
+	Markers  *MarkerCache
+	Resolver *reference.Resolver
+	Recorder events.EventRecorder
 	// ResyncInterval is the period of drift detection and the upper bound of the retry interval.
 	ResyncInterval time.Duration
 	// MarkerGC enables the removal of markers that point at deleted objects (docs/spec.md §3.9).
 	MarkerGC bool
 
-	markersOnce sync.Once
-	markerList  *markerCache
 	// roleEvents receives the resources to reconcile after the ownership role was recreated.
 	roleEvents chan event.GenericEvent
 	// managerStopped is closed when the manager stops, so that sends to roleEvents are not blocked forever.
@@ -88,6 +85,7 @@ type AuthentikApplicationReconciler struct {
 // +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikapplications,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikapplications/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikapplications/finalizers,verbs=update
+// +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikcertificatekeypairs,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
@@ -234,15 +232,6 @@ func (r *AuthentikApplicationReconciler) patchStatus(ctx context.Context, s *rec
 	return nil
 }
 
-// markers returns the marker cache shared by every reconcile.
-func (r *AuthentikApplicationReconciler) markers() *markerCache {
-	r.markersOnce.Do(func() {
-		r.markerList = newMarkerCache(r.Marker, r.ResyncInterval)
-		r.markerList.onRoleRecreated = r.requeueAll
-	})
-	return r.markerList
-}
-
 // specHash returns the hash of the spec recorded as lastAppliedHash.
 func specHash(spec *v1alpha1.AuthentikApplicationSpec) string {
 	// Marshaling a struct of plain fields cannot fail.
@@ -259,11 +248,15 @@ func (r *AuthentikApplicationReconciler) SetupWithManager(mgr ctrl.Manager) erro
 	if err := IndexCredentialsSecret(context.Background(), mgr.GetFieldIndexer()); err != nil {
 		return fmt.Errorf("failed to index %s: %w", credentialsSecretIndexField, err)
 	}
+	if err := IndexKeyPairRefs(context.Background(), mgr.GetFieldIndexer()); err != nil {
+		return fmt.Errorf("failed to index %s: %w", keyPairRefIndexField, err)
+	}
 	if r.MarkerGC {
 		if err := mgr.Add(&markerCollector{reconciler: r}); err != nil {
 			return fmt.Errorf("failed to add the marker collector: %w", err)
 		}
 	}
+	r.Markers.OnRoleRecreated(r.requeueAll)
 	r.roleEvents = make(chan event.GenericEvent)
 	r.managerStopped = make(chan struct{})
 	if err := mgr.Add(&managerLifetime{done: r.managerStopped}); err != nil {
@@ -280,6 +273,8 @@ func (r *AuthentikApplicationReconciler) SetupWithManager(mgr ctrl.Manager) erro
 		// Only the metadata of the Secrets is watched, so that the contents of every Secret in the cluster are
 		// not held in the cache. The credentials themselves are read from the API server on demand.
 		WatchesMetadata(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.credentialsSecretRequests)).
+		Watches(&v1alpha1.AuthentikCertificateKeyPair{}, handler.EnqueueRequestsFromMapFunc(r.keyPairRefRequests),
+			builder.WithPredicates(keyPairUUIDChanged)).
 		WatchesRawSource(source.Channel(r.roleEvents, &handler.EnqueueRequestForObject{})).
 		Named("authentikapplication").
 		WithOptions(controller.Options{

@@ -17,8 +17,9 @@ The account does not need to be a superuser. Assign a role with the following gl
 | Proxy Provider | `authentik_providers_proxy.view_proxyprovider`, `add_proxyprovider`, `change_proxyprovider`, `delete_proxyprovider` |
 | OAuth2 Provider | `authentik_providers_oauth2.view_oauth2provider`, `add_oauth2provider`, `change_oauth2provider`, `delete_oauth2provider` |
 | PolicyBinding | `authentik_policies.view_policybinding`, `add_policybinding`, `change_policybinding`, `delete_policybinding` |
+| CertificateKeyPair | `authentik_crypto.view_certificatekeypair`, `add_certificatekeypair`, `change_certificatekeypair`, `delete_certificatekeypair` |
 | Outpost membership | `authentik_outposts.view_outpost`, `authentik_outposts.change_outpost` |
-| Reference resolution | `authentik_core.view_group`, `authentik_core.view_user`, `authentik_policies.view_policy`, `authentik_flows.view_flow`, `authentik_crypto.view_certificatekeypair`, `authentik_providers_oauth2.view_scopemapping` |
+| Reference resolution | `authentik_core.view_group`, `authentik_core.view_user`, `authentik_policies.view_policy`, `authentik_flows.view_flow`, `authentik_providers_oauth2.view_scopemapping` |
 
 `guardian.view_roleobjectpermission` is not offered by the permission picker of the web UI.
 Assign it through the API with a token that may change roles:

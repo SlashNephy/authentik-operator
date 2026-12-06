@@ -3,6 +3,7 @@
 # It should be run by config/default
 resources:
 - bases/authentik.starry.blue_authentikapplications.yaml
+- bases/authentik.starry.blue_authentikcertificatekeypairs.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

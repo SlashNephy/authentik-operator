@@ -95,7 +95,7 @@ func (r *AuthentikApplicationReconciler) reconcileProvider(ctx context.Context, 
 			return nil, err
 		}
 	}
-	if err := r.markers().ensure(ctx, ownership.Object{Model: handler.model(), PK: strconv.Itoa(int(pk))}); err != nil {
+	if err := r.Markers.ensure(ctx, ownership.Object{Model: handler.model(), PK: strconv.Itoa(int(pk))}); err != nil {
 		return nil, err
 	}
 	if !created {

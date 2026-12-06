@@ -47,6 +47,7 @@ const (
 	externalHost      = "https://wiki.example.com"
 	clientSecret      = "s3cr3t"
 	scopesPath        = "provider.oauth2.scopes"
+	signingKeyPath    = "provider.oauth2.signingKey"
 )
 
 // objects are the authentik objects stored in the fake by newAuthentik.
@@ -124,7 +125,22 @@ func newKube(t *testing.T, objs ...client.Object) client.WithWatch {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, v1alpha1.AddToScheme(scheme))
 	return kubefake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
+}
+
+// keyPair returns an AuthentikCertificateKeyPair in the namespace that has recorded the UUID.
+func keyPair(name, uuid string) *v1alpha1.AuthentikCertificateKeyPair {
+	return &v1alpha1.AuthentikCertificateKeyPair{
+		Namespace: namespace, Name: name,
+		Spec:   v1alpha1.AuthentikCertificateKeyPairSpec{Name: name, Algorithm: v1alpha1.KeyAlgorithmECDSA},
+		Status: v1alpha1.AuthentikCertificateKeyPairStatus{UUID: uuid},
+	}
+}
+
+// keyPairRef returns a reference to the AuthentikCertificateKeyPair with the name.
+func keyPairRef(name string) *v1alpha1.CertificateKeyPairReference {
+	return &v1alpha1.CertificateKeyPairReference{CertificateKeyPairRef: &v1alpha1.LocalObjectReference{Name: name}}
 }
 
 func TestResolve(t *testing.T) {
@@ -135,7 +151,7 @@ func TestResolve(t *testing.T) {
 	tests := []struct {
 		name    string
 		app     *v1alpha1.AuthentikApplication
-		secrets []client.Object
+		objects []client.Object
 		want    *reference.Resolved
 	}{
 		{
@@ -166,7 +182,7 @@ func TestResolve(t *testing.T) {
 					},
 					Proxy: &v1alpha1.ProxyProviderSpec{
 						ForwardAuthSingle: &v1alpha1.ForwardAuthSingleSpec{ExternalHost: externalHost},
-						Certificate:       &v1alpha1.NamedReference{UUID: &o.certificate.Pk},
+						Certificate:       &v1alpha1.CertificateKeyPairReference{UUID: &o.certificate.Pk},
 						Outpost:           &v1alpha1.NamedReference{UUID: &o.embedded.Pk},
 					},
 				},
@@ -185,8 +201,8 @@ func TestResolve(t *testing.T) {
 			app: application(
 				oauth2Provider(&v1alpha1.OAuth2ProviderSpec{
 					Scopes:        []v1alpha1.ScopeMappingReference{{ScopeName: new("openid")}, {UUID: &o.customProfile.Pk}},
-					SigningKey:    &v1alpha1.NamedReference{Name: new(reference.DefaultSigningKeyName)},
-					EncryptionKey: &v1alpha1.NamedReference{Name: new(reference.DefaultSigningKeyName)},
+					SigningKey:    &v1alpha1.CertificateKeyPairReference{Name: new(reference.DefaultSigningKeyName)},
+					EncryptionKey: &v1alpha1.CertificateKeyPairReference{Name: new(reference.DefaultSigningKeyName)},
 					Credentials:   &v1alpha1.OAuth2CredentialsSpec{ClientID: new(slug), SecretRef: v1alpha1.OAuth2CredentialsSecretReference{Name: secretName}},
 				}),
 				v1alpha1.AccessRule{User: &v1alpha1.UserReference{Username: new("bob")}},
@@ -204,9 +220,35 @@ func TestResolve(t *testing.T) {
 			},
 		},
 		{
+			name: "certificateKeyPairRef resolves to the UUID recorded by the resource",
+			app: application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{
+				SigningKey:    keyPairRef("wiki-signing"),
+				EncryptionKey: keyPairRef("wiki-signing"),
+			})),
+			objects: []client.Object{keyPair("wiki-signing", o.certificate.Pk)},
+			want: &reference.Resolved{
+				Flows:  &reference.Flows{Authorization: o.authorization.Pk, Invalidation: o.invalidation.Pk},
+				OAuth2: &reference.OAuth2References{SigningKey: &o.certificate.Pk, EncryptionKey: &o.certificate.Pk},
+				Rules:  []reference.Rule{},
+			},
+		},
+		{
+			name: "certificateKeyPairRef of a proxy certificate",
+			app: application(proxyProvider(&v1alpha1.ProxyProviderSpec{
+				ForwardAuthSingle: &v1alpha1.ForwardAuthSingleSpec{ExternalHost: externalHost},
+				Certificate:       keyPairRef("wiki-tls"),
+			})),
+			objects: []client.Object{keyPair("wiki-tls", o.certificate.Pk)},
+			want: &reference.Resolved{
+				Flows: &reference.Flows{Authorization: o.authorization.Pk, Invalidation: o.invalidation.Pk},
+				Proxy: &reference.ProxyReferences{Certificate: &o.certificate.Pk, Outpost: o.embedded.Pk},
+				Rules: []reference.Rule{},
+			},
+		},
+		{
 			name:    "credentials are read from the default keys of an existing Secret",
 			app:     application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{Credentials: credentialsSpec()})),
-			secrets: []client.Object{secret(map[string]string{"client-id": "id-from-secret", "client-secret": clientSecret})},
+			objects: []client.Object{secret(map[string]string{"client-id": "id-from-secret", "client-secret": clientSecret})},
 			want: &reference.Resolved{
 				Flows:  &reference.Flows{Authorization: o.authorization.Pk, Invalidation: o.invalidation.Pk},
 				OAuth2: &reference.OAuth2References{Credentials: &reference.Credentials{SecretExists: true, ClientID: "id-from-secret", ClientSecret: clientSecret}},
@@ -219,7 +261,7 @@ func TestResolve(t *testing.T) {
 				ClientID:  new("wiki"),
 				SecretRef: v1alpha1.OAuth2CredentialsSecretReference{Name: secretName, ClientSecretKey: new("oidc.clientSecret")},
 			}})),
-			secrets: []client.Object{secret(map[string]string{"oidc.clientSecret": clientSecret})},
+			objects: []client.Object{secret(map[string]string{"oidc.clientSecret": clientSecret})},
 			want: &reference.Resolved{
 				Flows:  &reference.Flows{Authorization: o.authorization.Pk, Invalidation: o.invalidation.Pk},
 				OAuth2: &reference.OAuth2References{Credentials: &reference.Credentials{SecretExists: true, ClientID: slug, ClientSecret: clientSecret}},
@@ -231,7 +273,7 @@ func TestResolve(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			resolver := reference.NewResolver(ak, newKube(t, tt.secrets...))
+			resolver := reference.NewResolver(ak, newKube(t, tt.objects...))
 			got, err := resolver.Resolve(context.Background(), tt.app)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
@@ -252,7 +294,7 @@ func TestResolveFailures(t *testing.T) {
 		name       string
 		authentik  reference.AuthentikReader
 		app        *v1alpha1.AuthentikApplication
-		secrets    []client.Object
+		objects    []client.Object
 		wantReason string
 		want       []reference.Failure
 	}{
@@ -267,7 +309,7 @@ func TestResolveFailures(t *testing.T) {
 					},
 					Proxy: &v1alpha1.ProxyProviderSpec{
 						ForwardAuthSingle: &v1alpha1.ForwardAuthSingleSpec{ExternalHost: externalHost},
-						Certificate:       &v1alpha1.NamedReference{Name: new("missing-certificate")},
+						Certificate:       &v1alpha1.CertificateKeyPairReference{Name: new("missing-certificate")},
 						Outpost:           &v1alpha1.NamedReference{Name: new("missing-outpost")},
 					},
 				},
@@ -319,10 +361,33 @@ func TestResolveFailures(t *testing.T) {
 			want:       []reference.Failure{{Path: "provider.proxy.outpost", Target: `Outpost name "authentik Embedded Outpost"`}},
 		},
 		{
+			name:       "certificateKeyPairRef to a missing resource",
+			authentik:  ak,
+			app:        application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{SigningKey: keyPairRef("missing")})),
+			wantReason: v1alpha1.ReasonReferenceNotFound,
+			want:       []reference.Failure{{Path: signingKeyPath, Target: `AuthentikCertificateKeyPair "missing"`}},
+		},
+		{
+			name:       "certificateKeyPairRef to a resource that has not generated its key",
+			authentik:  ak,
+			app:        application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{SigningKey: keyPairRef("pending")})),
+			objects:    []client.Object{keyPair("pending", "")},
+			wantReason: v1alpha1.ReasonReferenceNotFound,
+			want:       []reference.Failure{{Path: signingKeyPath, Target: `CertificateKeyPair of AuthentikCertificateKeyPair "pending" (not generated yet)`}},
+		},
+		{
+			name:       "certificateKeyPairRef whose recorded key was deleted",
+			authentik:  ak,
+			app:        application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{EncryptionKey: keyPairRef("stale")})),
+			objects:    []client.Object{keyPair("stale", missingUUID)},
+			wantReason: v1alpha1.ReasonReferenceNotFound,
+			want:       []reference.Failure{{Path: "provider.oauth2.encryptionKey", Target: `CertificateKeyPair uuid "` + missingUUID + `"`}},
+		},
+		{
 			name:       "keys missing from an existing Secret",
 			authentik:  ak,
 			app:        application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{Credentials: credentialsSpec()})),
-			secrets:    []client.Object{secret(map[string]string{"client-secret-typo": clientSecret})},
+			objects:    []client.Object{secret(map[string]string{"client-secret-typo": clientSecret})},
 			wantReason: v1alpha1.ReasonReferenceNotFound,
 			want: []reference.Failure{
 				{Path: "provider.oauth2.credentials.secretRef.clientIDKey", Target: `key "client-id" in Secret "wiki-oidc"`},
@@ -334,7 +399,7 @@ func TestResolveFailures(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			resolver := reference.NewResolver(tt.authentik, newKube(t, tt.secrets...))
+			resolver := reference.NewResolver(tt.authentik, newKube(t, tt.objects...))
 			got, err := resolver.Resolve(context.Background(), tt.app)
 			assert.Nil(t, got)
 			var refErr *reference.Error
@@ -438,7 +503,7 @@ func TestResolveCreationDefaults(t *testing.T) {
 			authentik: ak,
 			app: application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{
 				Scopes:     []v1alpha1.ScopeMappingReference{{ScopeName: new("openid")}},
-				SigningKey: &v1alpha1.NamedReference{Name: new("other")},
+				SigningKey: &v1alpha1.CertificateKeyPairReference{Name: new("other")},
 			})),
 			want: &reference.CreationDefaults{},
 		},
@@ -447,7 +512,7 @@ func TestResolveCreationDefaults(t *testing.T) {
 			authentik: ak,
 			app: application(oauth2Provider(&v1alpha1.OAuth2ProviderSpec{
 				Scopes:     []v1alpha1.ScopeMappingReference{},
-				SigningKey: &v1alpha1.NamedReference{Name: new("other")},
+				SigningKey: &v1alpha1.CertificateKeyPairReference{Name: new("other")},
 			})),
 			want: &reference.CreationDefaults{},
 		},
@@ -459,7 +524,7 @@ func TestResolveCreationDefaults(t *testing.T) {
 				{Path: scopesPath, Target: `ScopeMapping managed "goauthentik.io/providers/oauth2/scope-openid"`},
 				{Path: scopesPath, Target: `ScopeMapping managed "goauthentik.io/providers/oauth2/scope-email"`},
 				{Path: scopesPath, Target: `ScopeMapping managed "goauthentik.io/providers/oauth2/scope-profile"`},
-				{Path: "provider.oauth2.signingKey", Target: `CertificateKeyPair name "authentik Self-signed Certificate"`},
+				{Path: signingKeyPath, Target: `CertificateKeyPair name "authentik Self-signed Certificate"`},
 			},
 		},
 	}

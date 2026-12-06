@@ -36,10 +36,11 @@ const roleNamePrefix = "authentik-operator-"
 
 // Models that carry the marker.
 const (
-	ModelApplication    = api.MODELENUM_AUTHENTIK_CORE_APPLICATION
-	ModelProxyProvider  = api.MODELENUM_AUTHENTIK_PROVIDERS_PROXY_PROXYPROVIDER
-	ModelOAuth2Provider = api.MODELENUM_AUTHENTIK_PROVIDERS_OAUTH2_OAUTH2PROVIDER
-	ModelPolicyBinding  = api.MODELENUM_AUTHENTIK_POLICIES_POLICYBINDING
+	ModelApplication        = api.MODELENUM_AUTHENTIK_CORE_APPLICATION
+	ModelProxyProvider      = api.MODELENUM_AUTHENTIK_PROVIDERS_PROXY_PROXYPROVIDER
+	ModelOAuth2Provider     = api.MODELENUM_AUTHENTIK_PROVIDERS_OAUTH2_OAUTH2PROVIDER
+	ModelPolicyBinding      = api.MODELENUM_AUTHENTIK_POLICIES_POLICYBINDING
+	ModelCertificateKeyPair = api.MODELENUM_AUTHENTIK_CRYPTO_CERTIFICATEKEYPAIR
 )
 
 // RoleName returns the name of the ownership role. ownerRole takes precedence; otherwise the name is derived from

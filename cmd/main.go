@@ -234,17 +234,30 @@ func main() {
 		os.Exit(1)
 	}
 
+	// One marker cache is shared by every reconciler (docs/spec.md §3.1).
+	markers := controller.NewMarkerCache(marker, resyncInterval)
 	if err := (&controller.AuthentikApplicationReconciler{
 		Client:         mgr.GetClient(),
 		Scheme:         mgr.GetScheme(),
 		Authentik:      authentikClient,
-		Marker:         marker,
+		Markers:        markers,
 		Resolver:       reference.NewResolver(authentikClient, mgr.GetClient()),
 		Recorder:       mgr.GetEventRecorder("authentik-operator"),
 		ResyncInterval: resyncInterval,
 		MarkerGC:       markerGC,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "authentikapplication")
+		os.Exit(1)
+	}
+	if err := (&controller.AuthentikCertificateKeyPairReconciler{
+		Client:         mgr.GetClient(),
+		Scheme:         mgr.GetScheme(),
+		Authentik:      authentikClient,
+		Markers:        markers,
+		Recorder:       mgr.GetEventRecorder("authentik-operator"),
+		ResyncInterval: resyncInterval,
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "Failed to create controller", "controller", "authentikcertificatekeypair")
 		os.Exit(1)
 	}
 	// +kubebuilder:scaffold:builder
