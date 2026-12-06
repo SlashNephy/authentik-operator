@@ -144,13 +144,14 @@ func DiffPolicyBinding(desired *api.PatchedPolicyBindingRequest, observed *api.P
 		Target:        diffValue(desired.Target, observed.Target),
 		Negate:        diffPointer(desired.Negate, observed.Negate),
 		Enabled:       diffPointer(desired.Enabled, observed.Enabled),
+		DryRun:        diffPointer(desired.DryRun, observed.DryRun),
 		Order:         diffValue(desired.Order, observed.Order),
 		Timeout:       diffPointer(desired.Timeout, observed.Timeout),
 		FailureResult: diffPointer(desired.FailureResult, observed.FailureResult),
 	}
 	changed := patch.Policy.IsSet() || patch.Group.IsSet() || patch.User.IsSet() || patch.Target != nil ||
-		patch.Negate != nil || patch.Enabled != nil || patch.Order != nil || patch.Timeout != nil ||
-		patch.FailureResult != nil
+		patch.Negate != nil || patch.Enabled != nil || patch.DryRun != nil || patch.Order != nil ||
+		patch.Timeout != nil || patch.FailureResult != nil
 	if !changed {
 		return nil, false
 	}

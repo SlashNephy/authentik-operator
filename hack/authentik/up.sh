@@ -10,7 +10,7 @@ CLUSTER_NAME="${CLUSTER_NAME:-authentik-operator}"
 NAMESPACE="${AUTHENTIK_NAMESPACE:-authentik}"
 RELEASE="${AUTHENTIK_RELEASE:-authentik}"
 # renovate: datasource=helm depName=authentik registryUrl=https://charts.goauthentik.io
-AUTHENTIK_CHART_VERSION="${AUTHENTIK_CHART_VERSION:-2026.8.7}"
+AUTHENTIK_CHART_VERSION="${AUTHENTIK_CHART_VERSION:-2026.11.0}"
 
 if ! kind get clusters | grep -qx "${CLUSTER_NAME}"; then
   kind create cluster --name "${CLUSTER_NAME}" --wait 120s
@@ -28,11 +28,14 @@ if ! kubectl -n "${NAMESPACE}" get secret authentik-bootstrap >/dev/null 2>&1; t
     --from-literal=AUTHENTIK_BOOTSTRAP_EMAIL="akadmin@example.com"
 fi
 
+# authentik 2026.11 and later refuse to start without a base URL (AUTHENTIK_WEB__BASE_URL).
+# The in-cluster Service URL is used because it does not depend on the local port-forward port.
 helm upgrade --install "${RELEASE}" authentik \
   --repo https://charts.goauthentik.io \
   --version "${AUTHENTIK_CHART_VERSION}" \
   --namespace "${NAMESPACE}" \
   --values values.yaml \
+  --set "authentik.web.base_url=http://${RELEASE}-server.${NAMESPACE}.svc" \
   --wait --timeout 15m
 
 # The bootstrap token is not usable until the worker has applied the bootstrap blueprint.

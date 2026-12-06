@@ -38,8 +38,8 @@ import (
 const (
 	testAuthentikURL = "https://auth.example.com"
 	testToken        = "token"
-	serverVersion    = "2026.8.2"
-	supportedMinor   = "2026.8"
+	serverVersion    = "2026.11.0"
+	supportedMinor   = "2026.11"
 )
 
 // newTestClient returns a client that talks to an httptest server with the handler.
@@ -66,7 +66,7 @@ func paginatedJSON(results string, next int) string {
 }
 
 func policyJSON(name string) string {
-	return fmt.Sprintf(`{"pk":"%s-pk","name":%q,"component":"ak-policy-expression-form","verbose_name":"Expression Policy","verbose_name_plural":"Expression Policies","meta_model_name":"authentik_policies_expression.expressionpolicy","bound_to":0}`, name, name)
+	return fmt.Sprintf(`{"pk":"%s-pk","name":%q,"component":"ak-policy-expression-form","verbose_name":"Expression Policy","verbose_name_plural":"Expression Policies","meta_model_name":"authentik_policies_expression.expressionpolicy","bound_to":0,"created":"2026-12-01T00:00:00Z","last_updated":"2026-12-01T00:00:00Z"}`, name, name)
 }
 
 func TestClientErrors(t *testing.T) {
@@ -272,7 +272,7 @@ func histogramSampleCount(t *testing.T, observer prometheus.Observer) uint64 {
 // TestRequestMetrics is not parallel because it reads the global metric series of GetVersion.
 func TestRequestMetrics(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, `{"version_current":"2026.8.2","version_latest":"2026.8.2","version_latest_valid":true,"build_hash":"","outdated":false,"outpost_outdated":false}`)
+		writeJSON(w, http.StatusOK, `{"version_current":"2026.11.0","version_latest":{"version":"0.0.0","changelog":"","changelog_url":"https://docs.goauthentik.io/","reason":"other","valid":false},"build_hash":"","outdated":false,"outpost_outdated":false}`)
 	})
 
 	okBefore := testutil.ToFloat64(requestsTotal.WithLabelValues("GetVersion", "200"))
@@ -281,9 +281,15 @@ func TestRequestMetrics(t *testing.T) {
 	version, err := c.GetVersion(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, &api.Version{
-		VersionCurrent:       serverVersion,
-		VersionLatest:        serverVersion,
-		VersionLatestValid:   true,
+		VersionCurrent: serverVersion,
+		VersionLatest: api.UpdateVersionInfo{
+			Version:              "0.0.0",
+			Changelog:            "",
+			ChangelogUrl:         "https://docs.goauthentik.io/",
+			Reason:               api.UPDATEVERSIONREASON_OTHER,
+			Valid:                new(false),
+			AdditionalProperties: map[string]any{},
+		},
 		BuildHash:            "",
 		Outdated:             false,
 		OutpostOutdated:      false,

@@ -35,8 +35,8 @@ func TestMinorFromClientVersion(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		{version: "v3.2026080.2", want: supportedMinor},
-		{version: "v3.2026080.0-rc7", want: supportedMinor},
+		{version: "v3.2026110.0", want: supportedMinor},
+		{version: "v3.2026110.0-rc3", want: supportedMinor},
 		{version: "v3.2025100.1", want: "2025.10"},
 		{version: "v3.1.2", wantErr: true},
 		{version: "(devel)", wantErr: true},
@@ -66,8 +66,8 @@ func TestMinorFromServerVersion(t *testing.T) {
 		wantErr bool
 	}{
 		{version: serverVersion, want: supportedMinor},
-		{version: "2026.8.0-rc1", want: supportedMinor},
-		{version: "v2026.8.2", want: supportedMinor},
+		{version: "2026.11.0-rc3", want: supportedMinor},
+		{version: "v2026.11.0", want: supportedMinor},
 		{version: "2025.10.1", want: "2025.10"},
 		{version: "", wantErr: true},
 		{version: "latest", wantErr: true},

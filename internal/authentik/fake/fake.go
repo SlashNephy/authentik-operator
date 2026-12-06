@@ -71,13 +71,18 @@ type objectPermission struct {
 
 var _ authentik.Client = new(Client)
 
-// New returns an empty fake that reports authentik 2026.8.2.
+// New returns an empty fake that reports authentik 2026.11.0.
 func New() *Client {
 	return &Client{
 		version: api.Version{
-			VersionCurrent:     "2026.8.2",
-			VersionLatest:      "2026.8.2",
-			VersionLatestValid: true,
+			VersionCurrent: "2026.11.0",
+			// The value that authentik reports while it has no cached update check.
+			VersionLatest: api.UpdateVersionInfo{
+				Version:      "0.0.0",
+				ChangelogUrl: "https://docs.goauthentik.io/",
+				Reason:       api.UPDATEVERSIONREASON_OTHER,
+				Valid:        new(false),
+			},
 		},
 		applications:      map[string]*api.Application{},
 		proxyProviders:    map[int32]*api.ProxyProvider{},
@@ -837,6 +842,7 @@ func (c *Client) CreatePolicyBinding(_ context.Context, request *api.PolicyBindi
 		Target:        request.Target,
 		Negate:        cmp.Or(request.Negate, new(false)),
 		Enabled:       cmp.Or(request.Enabled, new(true)),
+		DryRun:        cmp.Or(request.DryRun, new(false)),
 		Order:         request.Order,
 		Timeout:       cmp.Or(request.Timeout, new(int32(30))),
 		FailureResult: cmp.Or(request.FailureResult, new(false)),
@@ -891,6 +897,9 @@ func (c *Client) PatchPolicyBinding(_ context.Context, uuid string, request *api
 	}
 	if request.Enabled != nil {
 		binding.Enabled = request.Enabled
+	}
+	if request.DryRun != nil {
+		binding.DryRun = request.DryRun
 	}
 	if request.Timeout != nil {
 		binding.Timeout = request.Timeout
