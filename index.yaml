@@ -4,6 +4,25 @@ entries:
   - annotations:
       kubebuilder.io/generated-by: kubebuilder
     apiVersion: v2
+    appVersion: 2026.11.0
+    created: "2026-12-06T03:25:17.636638126Z"
+    description: Manages authentik Applications, Providers, and access rights declaratively
+    digest: faf6f648a5a6a08bbf3c516cb1cd841e07aa33983d56154400db8163b54159ae
+    home: https://github.com/SlashNephy/authentik-operator
+    keywords:
+    - kubernetes
+    - operator
+    - authentik
+    name: authentik-operator
+    sources:
+    - https://github.com/SlashNephy/authentik-operator
+    type: application
+    urls:
+    - https://github.com/SlashNephy/authentik-operator/releases/download/v2026.11.0/authentik-operator-2026.11.0.tgz
+    version: 2026.11.0
+  - annotations:
+      kubebuilder.io/generated-by: kubebuilder
+    apiVersion: v2
     appVersion: 2026.8.2
     created: "2026-10-27T14:23:25.724112363Z"
     description: Manages authentik Applications, Providers, and access rights declaratively
@@ -58,4 +77,4 @@ entries:
     urls:
     - https://github.com/SlashNephy/authentik-operator/releases/download/v2026.8.0/authentik-operator-2026.8.0.tgz
     version: 2026.8.0
-generated: "2026-10-27T14:23:25.72299663Z"
+generated: "2026-12-06T03:25:17.635396469Z"
