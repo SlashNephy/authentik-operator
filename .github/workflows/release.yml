@@ -1,9 +1,11 @@
 name: Release
 
+# Pushing a v* tag releases it. The workflow publishes the GitHub release itself, after attaching the chart to a draft,
+# because the assets of an immutable release cannot be changed once it is published (docs/release.md).
 on:
-  release:
-    types:
-      - published
+  push:
+    tags:
+      - v*
 
 permissions: {}
 
@@ -31,7 +33,7 @@ jobs:
       - name: Check that the tag matches the supported authentik minor version
         id: version
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           hack/release/check-version.sh "${TAG}"
           echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
@@ -69,7 +71,7 @@ jobs:
           images: ghcr.io/slashnephy/authentik-operator
           tags: |
             type=raw,value=${{ needs.check.outputs.version }}
-            # This workflow only runs on a published release, and the tag scheme has no prerelease form,
+            # This workflow only runs for a release tag, and the tag scheme has no prerelease form,
             # so every build this produces is the latest one. {{is_default_branch}} is always false on a tag ref.
             type=raw,value=latest
             type=sha,prefix=
@@ -83,8 +85,8 @@ jobs:
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
 
-  chart:
-    name: Publish the Helm chart
+  release:
+    name: Publish the release and the Helm chart
     needs: [check, image]
     runs-on: ubuntu-latest
     permissions:
@@ -105,11 +107,12 @@ jobs:
           hack/release/set-chart-version.sh "${VERSION}"
           helm package charts/chart --destination dist/chart
 
-      - name: Attach the chart to the release
+      - name: Publish the release with the chart attached
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "${TAG}" dist/chart/*.tgz --clobber
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: hack/release/publish-release.sh "${TAG}" dist/chart/authentik-operator-*.tgz
 
       - name: Clone the gh-pages branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,7 +122,7 @@ jobs:
 
       - name: Update the Helm repository index
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.check.outputs.version }}
           REPOSITORY: ${{ github.repository }}
         # The generated index.yaml starts with `apiVersion:`, so Jekyll copies it verbatim.
@@ -135,3 +138,10 @@ jobs:
           git add index.yaml
           git commit -m "chore: publish the authentik-operator chart ${VERSION}"
           git push origin HEAD:gh-pages
+
+      - name: Verify that the release is immutable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release verify "${TAG}"
