@@ -723,7 +723,8 @@ When a new authentik minor is released, the Renovate PR that bumps client-go is 
 **CI and release**
 
 The standard Kubebuilder layout is combined with golangci-lint and mise.
-Publishing a GitHub release of a `v*` tag publishes the container image to GHCR and the Helm chart as an asset of that release, indexed by a Helm repository on GitHub Pages; no separate release is created for the chart.
+Pushing a `v*` tag publishes the container image to GHCR and an immutable GitHub release of the tag with the Helm chart as its asset, indexed by a Helm repository on GitHub Pages; no separate release is created for the chart.
+The chart is attached while the release is a draft, because the assets of an immutable release cannot be changed once it is published (docs/release.md).
 
 The Helm chart renders the CRDs as templates rather than placing them in the `crds/` directory.
 The `crds/` directory approach is applied only on the first install, and CRDs are not updated on upgrade.
