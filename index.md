@@ -33,7 +33,8 @@ Upgrade the operator together with authentik.
 
 | Operator | authentik |
 |---|---|
-| `v2026.8.x` | 2026.8.x |
+| `v2026.11.0` and later | 2026.11.x |
+| Earlier than `v2026.11.0` | 2026.8.x |
 
 ## Install
 
