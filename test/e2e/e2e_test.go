@@ -48,6 +48,8 @@ const (
 	invalidationFlow  = "default-provider-invalidation-flow"
 	embeddedOutpost   = "authentik Embedded Outpost"
 	credentialsSecret = "oidc"
+	// appName is the name of the AuthentikApplication in the namespace of a test.
+	appName = "app"
 )
 
 // newNamespace creates a namespace for one test. Its name also serves as the unique slug of the test.
@@ -115,7 +117,7 @@ func providerFlows() v1alpha1.ProviderFlows {
 // proxyApplication returns a forward auth Application for the group that deletes its objects with the resource.
 func proxyApplication(namespace, group string) *v1alpha1.AuthentikApplication {
 	return &v1alpha1.AuthentikApplication{
-		Namespace: namespace, Name: "app",
+		Namespace: namespace, Name: appName,
 		Spec: v1alpha1.AuthentikApplicationSpec{
 			Slug:           namespace,
 			Name:           "E2E " + namespace,
@@ -250,7 +252,7 @@ func TestOAuth2CredentialsAndRetain(t *testing.T) {
 	namespace := newNamespace(t)
 	ctx := t.Context()
 	app := &v1alpha1.AuthentikApplication{
-		Namespace: namespace, Name: "app",
+		Namespace: namespace, Name: appName,
 		Spec: v1alpha1.AuthentikApplicationSpec{
 			Slug: namespace, Name: "E2E " + namespace,
 			Provider: &v1alpha1.ProviderSpec{
