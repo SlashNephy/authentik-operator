@@ -184,7 +184,7 @@ type ProxyProviderSpec struct {
 
 	// certificate is the CertificateKeyPair used for TLS.
 	// +optional
-	Certificate *NamedReference `json:"certificate,omitempty"`
+	Certificate *CertificateKeyPairReference `json:"certificate,omitempty"`
 
 	// outpost is the Outpost that serves the Provider. Defaults to the embedded outpost.
 	// +optional
@@ -260,11 +260,11 @@ type OAuth2ProviderSpec struct {
 
 	// signingKey is the CertificateKeyPair used to sign tokens. Defaults to the authentik self-signed certificate on creation.
 	// +optional
-	SigningKey *NamedReference `json:"signingKey,omitempty"`
+	SigningKey *CertificateKeyPairReference `json:"signingKey,omitempty"`
 
 	// encryptionKey is the CertificateKeyPair used to encrypt tokens.
 	// +optional
-	EncryptionKey *NamedReference `json:"encryptionKey,omitempty"`
+	EncryptionKey *CertificateKeyPairReference `json:"encryptionKey,omitempty"`
 
 	// grantTypes are the allowed grant types.
 	// +optional
@@ -516,8 +516,36 @@ type AccessRule struct {
 	Negate *bool `json:"negate,omitempty"`
 }
 
+// CertificateKeyPairReference refers to an authentik CertificateKeyPair by its unique name or its UUID, or to the
+// CertificateKeyPair that an AuthentikCertificateKeyPair in the same namespace manages (docs/spec.md §2.6).
+// +kubebuilder:validation:XValidation:rule="(has(self.name) ? 1 : 0) + (has(self.uuid) ? 1 : 0) + (has(self.certificateKeyPairRef) ? 1 : 0) == 1",message="exactly one of name, uuid, or certificateKeyPairRef must be specified"
+type CertificateKeyPairReference struct {
+	// name is the name of the CertificateKeyPair.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	Name *string `json:"name,omitempty"`
+
+	// uuid is the UUID of the CertificateKeyPair.
+	// +optional
+	// +kubebuilder:validation:Format=uuid
+	UUID *string `json:"uuid,omitempty"`
+
+	// certificateKeyPairRef is an AuthentikCertificateKeyPair in the same namespace.
+	// +optional
+	CertificateKeyPairRef *LocalObjectReference `json:"certificateKeyPairRef,omitempty"`
+}
+
+// LocalObjectReference refers to a Kubernetes object in the same namespace.
+type LocalObjectReference struct {
+	// name is the name of the object.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name"`
+}
+
 // NamedReference refers to an authentik object by its unique name or its UUID.
-// It is used for Groups, Policies, CertificateKeyPairs, and Outposts.
+// It is used for Groups, Policies, and Outposts.
 // +kubebuilder:validation:XValidation:rule="has(self.name) != has(self.uuid)",message="exactly one of name or uuid must be specified"
 type NamedReference struct {
 	// name is the name of the object.

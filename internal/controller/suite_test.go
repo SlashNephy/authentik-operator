@@ -107,6 +107,10 @@ func run(m *testing.M) int {
 		fmt.Fprintf(os.Stderr, "failed to index the credentials Secret: %v\n", err)
 		return 1
 	}
+	if err := IndexKeyPairRefs(ctx, informers); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to index the CertificateKeyPair references: %v\n", err)
+		return 1
+	}
 	if err := IndexKeyPairName(ctx, informers); err != nil {
 		fmt.Fprintf(os.Stderr, "failed to index the CertificateKeyPair name: %v\n", err)
 		return 1

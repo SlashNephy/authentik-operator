@@ -312,18 +312,32 @@ spec:
                         description: encryptionKey is the CertificateKeyPair used
                           to encrypt tokens.
                         properties:
+                          certificateKeyPairRef:
+                            description: certificateKeyPairRef is an AuthentikCertificateKeyPair
+                              in the same namespace.
+                            properties:
+                              name:
+                                description: name is the name of the object.
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                            required:
+                            - name
+                            type: object
                           name:
-                            description: name is the name of the object.
+                            description: name is the name of the CertificateKeyPair.
                             minLength: 1
                             type: string
                           uuid:
-                            description: uuid is the UUID of the object.
+                            description: uuid is the UUID of the CertificateKeyPair.
                             format: uuid
                             type: string
                         type: object
                         x-kubernetes-validations:
-                        - message: exactly one of name or uuid must be specified
-                          rule: has(self.name) != has(self.uuid)
+                        - message: exactly one of name, uuid, or certificateKeyPairRef
+                            must be specified
+                          rule: '(has(self.name) ? 1 : 0) + (has(self.uuid) ? 1 :
+                            0) + (has(self.certificateKeyPairRef) ? 1 : 0) == 1'
                       grantTypes:
                         description: grantTypes are the allowed grant types.
                         items:
@@ -422,18 +436,32 @@ spec:
                           sign tokens. Defaults to the authentik self-signed certificate
                           on creation.
                         properties:
+                          certificateKeyPairRef:
+                            description: certificateKeyPairRef is an AuthentikCertificateKeyPair
+                              in the same namespace.
+                            properties:
+                              name:
+                                description: name is the name of the object.
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                            required:
+                            - name
+                            type: object
                           name:
-                            description: name is the name of the object.
+                            description: name is the name of the CertificateKeyPair.
                             minLength: 1
                             type: string
                           uuid:
-                            description: uuid is the UUID of the object.
+                            description: uuid is the UUID of the CertificateKeyPair.
                             format: uuid
                             type: string
                         type: object
                         x-kubernetes-validations:
-                        - message: exactly one of name or uuid must be specified
-                          rule: has(self.name) != has(self.uuid)
+                        - message: exactly one of name, uuid, or certificateKeyPairRef
+                            must be specified
+                          rule: '(has(self.name) ? 1 : 0) + (has(self.uuid) ? 1 :
+                            0) + (has(self.certificateKeyPairRef) ? 1 : 0) == 1'
                       subjectMode:
                         description: subjectMode controls the value of the sub claim.
                         enum:
@@ -473,18 +501,32 @@ spec:
                         description: certificate is the CertificateKeyPair used for
                           TLS.
                         properties:
+                          certificateKeyPairRef:
+                            description: certificateKeyPairRef is an AuthentikCertificateKeyPair
+                              in the same namespace.
+                            properties:
+                              name:
+                                description: name is the name of the object.
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                            required:
+                            - name
+                            type: object
                           name:
-                            description: name is the name of the object.
+                            description: name is the name of the CertificateKeyPair.
                             minLength: 1
                             type: string
                           uuid:
-                            description: uuid is the UUID of the object.
+                            description: uuid is the UUID of the CertificateKeyPair.
                             format: uuid
                             type: string
                         type: object
                         x-kubernetes-validations:
-                        - message: exactly one of name or uuid must be specified
-                          rule: has(self.name) != has(self.uuid)
+                        - message: exactly one of name, uuid, or certificateKeyPairRef
+                            must be specified
+                          rule: '(has(self.name) ? 1 : 0) + (has(self.uuid) ? 1 :
+                            0) + (has(self.certificateKeyPairRef) ? 1 : 0) == 1'
                       forwardAuthDomain:
                         description: forwardAuthDomain uses forward auth for every
                           application under a domain (mode=forward_domain).

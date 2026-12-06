@@ -146,7 +146,7 @@ func (r *Resolver) Resolve(ctx context.Context, app *v1alpha1.AuthentikApplicati
 			return nil, err
 		}
 		if provider.Proxy != nil {
-			if resolved.Proxy, err = r.resolveProxy(ctx, c, provider.Proxy); err != nil {
+			if resolved.Proxy, err = r.resolveProxy(ctx, c, app.Namespace, provider.Proxy); err != nil {
 				return nil, err
 			}
 		}
@@ -237,10 +237,10 @@ func (r *Resolver) resolveFlows(ctx context.Context, c *collector, flows *v1alph
 	return resolved, nil
 }
 
-func (r *Resolver) resolveProxy(ctx context.Context, c *collector, proxy *v1alpha1.ProxyProviderSpec) (*ProxyReferences, error) {
+func (r *Resolver) resolveProxy(ctx context.Context, c *collector, namespace string, proxy *v1alpha1.ProxyProviderSpec) (*ProxyReferences, error) {
 	resolved := &ProxyReferences{}
 	var err error
-	if resolved.Certificate, err = resolveNamed(ctx, c, "provider.proxy.certificate", r.keyPairLookup(), proxy.Certificate); err != nil {
+	if resolved.Certificate, err = r.resolveKeyPair(ctx, c, namespace, "provider.proxy.certificate", proxy.Certificate); err != nil {
 		return nil, err
 	}
 	outpost := cmp.Or(proxy.Outpost, &v1alpha1.NamedReference{Name: new(EmbeddedOutpostName)})
@@ -265,10 +265,10 @@ func (r *Resolver) resolveOAuth2(ctx context.Context, c *collector, namespace st
 			resolved.Scopes = append(resolved.Scopes, pk)
 		}
 	}
-	if resolved.SigningKey, err = resolveNamed(ctx, c, "provider.oauth2.signingKey", r.keyPairLookup(), oauth2.SigningKey); err != nil {
+	if resolved.SigningKey, err = r.resolveKeyPair(ctx, c, namespace, "provider.oauth2.signingKey", oauth2.SigningKey); err != nil {
 		return nil, err
 	}
-	if resolved.EncryptionKey, err = resolveNamed(ctx, c, "provider.oauth2.encryptionKey", r.keyPairLookup(), oauth2.EncryptionKey); err != nil {
+	if resolved.EncryptionKey, err = r.resolveKeyPair(ctx, c, namespace, "provider.oauth2.encryptionKey", oauth2.EncryptionKey); err != nil {
 		return nil, err
 	}
 	if oauth2.Credentials != nil {
@@ -281,6 +281,37 @@ func (r *Resolver) resolveOAuth2(ctx context.Context, c *collector, namespace st
 
 // resolveCredentials reads the credentials Secret. A missing Secret is not a failure because the operator
 // creates it, but a missing key in an existing Secret is (docs/spec.md §2.5).
+// resolveKeyPair resolves a CertificateKeyPair reference. A reference to an AuthentikCertificateKeyPair resolves to
+// the UUID recorded in its status, which is unresolvable until the CertificateKeyPair is generated (docs/spec.md §2.6).
+func (r *Resolver) resolveKeyPair(ctx context.Context, c *collector, namespace, path string, ref *v1alpha1.CertificateKeyPairReference) (*string, error) {
+	if ref == nil {
+		return nil, nil
+	}
+	uuid, name := ref.UUID, ref.Name
+	if local := ref.CertificateKeyPairRef; local != nil {
+		keyPair := &v1alpha1.AuthentikCertificateKeyPair{}
+		err := r.kube.Get(ctx, client.ObjectKey{Namespace: namespace, Name: local.Name}, keyPair)
+		if apierrors.IsNotFound(err) {
+			c.add(path, fmt.Sprintf("AuthentikCertificateKeyPair %q", local.Name), 0)
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to get AuthentikCertificateKeyPair %s/%s: %w", namespace, local.Name, err)
+		}
+		if keyPair.Status.UUID == "" {
+			c.add(path, fmt.Sprintf("CertificateKeyPair of AuthentikCertificateKeyPair %q (not generated yet)", local.Name), 0)
+			return nil, nil
+		}
+		uuid, name = &keyPair.Status.UUID, nil
+	}
+	failures := len(c.failures)
+	pk, err := resolveByString(ctx, c, path, r.keyPairLookup(), uuid, name)
+	if err != nil || len(c.failures) > failures {
+		return nil, err
+	}
+	return &pk, nil
+}
+
 func (r *Resolver) resolveCredentials(ctx context.Context, c *collector, namespace string, spec *v1alpha1.OAuth2CredentialsSpec) (*Credentials, error) {
 	ref := &spec.SecretRef
 	secret := &corev1.Secret{}

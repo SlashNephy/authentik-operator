@@ -85,6 +85,7 @@ type AuthentikApplicationReconciler struct {
 // +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikapplications,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikapplications/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikapplications/finalizers,verbs=update
+// +kubebuilder:rbac:groups=authentik.starry.blue,resources=authentikcertificatekeypairs,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
@@ -247,6 +248,9 @@ func (r *AuthentikApplicationReconciler) SetupWithManager(mgr ctrl.Manager) erro
 	if err := IndexCredentialsSecret(context.Background(), mgr.GetFieldIndexer()); err != nil {
 		return fmt.Errorf("failed to index %s: %w", credentialsSecretIndexField, err)
 	}
+	if err := IndexKeyPairRefs(context.Background(), mgr.GetFieldIndexer()); err != nil {
+		return fmt.Errorf("failed to index %s: %w", keyPairRefIndexField, err)
+	}
 	if r.MarkerGC {
 		if err := mgr.Add(&markerCollector{reconciler: r}); err != nil {
 			return fmt.Errorf("failed to add the marker collector: %w", err)
@@ -269,6 +273,8 @@ func (r *AuthentikApplicationReconciler) SetupWithManager(mgr ctrl.Manager) erro
 		// Only the metadata of the Secrets is watched, so that the contents of every Secret in the cluster are
 		// not held in the cache. The credentials themselves are read from the API server on demand.
 		WatchesMetadata(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.credentialsSecretRequests)).
+		Watches(&v1alpha1.AuthentikCertificateKeyPair{}, handler.EnqueueRequestsFromMapFunc(r.keyPairRefRequests),
+			builder.WithPredicates(keyPairUUIDChanged)).
 		WatchesRawSource(source.Channel(r.roleEvents, &handler.EnqueueRequestForObject{})).
 		Named("authentikapplication").
 		WithOptions(controller.Options{
