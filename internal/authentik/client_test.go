@@ -59,7 +59,7 @@ func TestNewAPIClient(t *testing.T) {
 				gotPath = r.URL.Path
 				gotAuthorization = r.Header.Get("Authorization")
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"version_current":"2026.8.2","version_latest":"2026.8.2","version_latest_valid":true,"build_hash":"","outdated":false,"outpost_outdated":false}`))
+				_, _ = w.Write([]byte(`{"version_current":"2026.11.0","version_latest":{"version":"0.0.0","changelog":"","changelog_url":"https://docs.goauthentik.io/","reason":"other","valid":false},"build_hash":"","outdated":false,"outpost_outdated":false}`))
 			}))
 			t.Cleanup(server.Close)
 
@@ -71,7 +71,7 @@ func TestNewAPIClient(t *testing.T) {
 
 			assert.Equal(t, tt.wantPath, gotPath)
 			assert.Equal(t, "Bearer secret-token", gotAuthorization)
-			assert.Equal(t, "2026.8.2", version.VersionCurrent)
+			assert.Equal(t, "2026.11.0", version.VersionCurrent)
 		})
 	}
 }
