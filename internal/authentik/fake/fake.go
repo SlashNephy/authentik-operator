@@ -32,6 +32,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	api "goauthentik.io/api/v3"
 
@@ -1037,6 +1038,9 @@ func (c *Client) objectExists(model api.ModelEnum, objectPK string) bool {
 	case api.MODELENUM_AUTHENTIK_POLICIES_POLICYBINDING:
 		_, ok := c.bindings[objectPK]
 		return ok
+	case api.MODELENUM_AUTHENTIK_CRYPTO_CERTIFICATEKEYPAIR:
+		_, ok := c.keyPairs[objectPK]
+		return ok
 	}
 	return false
 }
@@ -1188,6 +1192,119 @@ func (c *Client) FindFlowsBySlug(_ context.Context, slug string) ([]api.Flow, er
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return findAll(c.flows, func(flow *api.Flow) bool { return flow.Slug == slug }), nil
+}
+
+// keyTypes maps the alg of the generate API to the key_type that authentik reports for the generated key.
+var keyTypes = map[api.AlgEnum]api.CertificateKeyPairKeyTypeEnum{
+	api.ALGENUM_RSA:     api.CERTIFICATEKEYPAIRKEYTYPEENUM_RSA,
+	api.ALGENUM_ECDSA:   api.CERTIFICATEKEYPAIRKEYTYPEENUM_EC,
+	api.ALGENUM_ED25519: api.CERTIFICATEKEYPAIRKEYTYPEENUM_ED25519,
+	api.ALGENUM_ED448:   api.CERTIFICATEKEYPAIRKEYTYPEENUM_ED448,
+	api.ALGENUM_MLDSA44: api.CERTIFICATEKEYPAIRKEYTYPEENUM_MLDSA44,
+	api.ALGENUM_MLDSA65: api.CERTIFICATEKEYPAIRKEYTYPEENUM_MLDSA65,
+	api.ALGENUM_MLDSA87: api.CERTIFICATEKEYPAIRKEYTYPEENUM_MLDSA87,
+}
+
+// SetCertificateKeyPairKeyType replaces the key type of a CertificateKeyPair, as replacing its key material in
+// the UI does.
+func (c *Client) SetCertificateKeyPairKeyType(uuid string, keyType api.CertificateKeyPairKeyTypeEnum) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.keyPairs[uuid].KeyType = *api.NewNullableCertificateKeyPairKeyTypeEnum(&keyType)
+}
+
+func (c *Client) GenerateCertificateKeyPair(_ context.Context, request *api.CertificateGenerationRequest) (*api.CertificateKeyPair, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	const operation = "GenerateCertificateKeyPair"
+
+	if len(findAll(c.keyPairs, func(keyPair *api.CertificateKeyPair) bool { return keyPair.Name == request.CommonName })) > 0 {
+		return nil, badRequest(operation, "common_name", "This field must be unique.")
+	}
+	keyType := keyTypes[*cmp.Or(request.Alg, new(api.ALGENUM_RSA))]
+	// The certificate is valid from the time of generation, as in authentik.
+	expiry := time.Now().UTC().AddDate(0, 0, int(request.ValidityDays)).Truncate(time.Second)
+	keyPair := &api.CertificateKeyPair{
+		Pk:                  c.nextUUID(),
+		Name:                request.CommonName,
+		CertExpiry:          *api.NewNullableTime(&expiry),
+		PrivateKeyAvailable: true,
+		KeyType:             *api.NewNullableCertificateKeyPairKeyTypeEnum(&keyType),
+	}
+	c.keyPairs[keyPair.Pk] = keyPair
+	return copyOf(keyPair), nil
+}
+
+func (c *Client) PatchCertificateKeyPair(_ context.Context, uuid string, request *api.PatchedCertificateKeyPairRequest) (*api.CertificateKeyPair, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	const operation = "PatchCertificateKeyPair"
+
+	keyPair, ok := c.keyPairs[uuid]
+	if !ok {
+		return nil, notFound(operation, "CertificateKeyPair")
+	}
+	if request.Name != nil {
+		if len(findAll(c.keyPairs, func(other *api.CertificateKeyPair) bool {
+			return other.Pk != uuid && other.Name == *request.Name
+		})) > 0 {
+			return nil, badRequest(operation, "name", "certificate-key pair with this name already exists.")
+		}
+		keyPair.Name = *request.Name
+	}
+	return copyOf(keyPair), nil
+}
+
+// DeleteCertificateKeyPair deletes the CertificateKeyPair. The references of Providers become null, as with
+// on_delete=SET_NULL in authentik.
+func (c *Client) DeleteCertificateKeyPair(_ context.Context, uuid string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.keyPairs[uuid]; !ok {
+		return notFound("DeleteCertificateKeyPair", "CertificateKeyPair")
+	}
+	delete(c.keyPairs, uuid)
+	for _, provider := range c.oauth2Providers {
+		if provider.SigningKey.Get() != nil && *provider.SigningKey.Get() == uuid {
+			provider.SigningKey.Set(nil)
+		}
+		if provider.EncryptionKey.Get() != nil && *provider.EncryptionKey.Get() == uuid {
+			provider.EncryptionKey.Set(nil)
+		}
+	}
+	for _, provider := range c.proxyProviders {
+		if provider.Certificate.Get() != nil && *provider.Certificate.Get() == uuid {
+			provider.Certificate.Set(nil)
+		}
+	}
+	return nil
+}
+
+func (c *Client) ListCertificateKeyPairUsers(_ context.Context, uuid string) ([]api.UsedBy, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.keyPairs[uuid]; !ok {
+		return nil, notFound("ListCertificateKeyPairUsers", "CertificateKeyPair")
+	}
+	users := []api.UsedBy{}
+	references := func(field api.NullableString) bool { return field.Get() != nil && *field.Get() == uuid }
+	for pk, provider := range c.oauth2Providers {
+		if references(provider.SigningKey) || references(provider.EncryptionKey) {
+			users = append(users, api.UsedBy{
+				App: "authentik_providers_oauth2", ModelName: "oauth2provider", Pk: fmt.Sprint(pk),
+				Name: "OAuth2 Provider " + provider.Name, Action: api.USEDBYACTIONENUM_SET_NULL,
+			})
+		}
+	}
+	for pk, provider := range c.proxyProviders {
+		if references(provider.Certificate) {
+			users = append(users, api.UsedBy{
+				App: "authentik_providers_proxy", ModelName: "proxyprovider", Pk: fmt.Sprint(pk),
+				Name: "Proxy Provider " + provider.Name, Action: api.USEDBYACTIONENUM_SET_NULL,
+			})
+		}
+	}
+	return users, nil
 }
 
 func (c *Client) GetCertificateKeyPair(_ context.Context, uuid string) (*api.CertificateKeyPair, error) {

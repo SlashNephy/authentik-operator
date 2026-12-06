@@ -22,4 +22,13 @@ resources:
   kind: AuthentikApplication
   path: github.com/SlashNephy/authentik-operator/api/v1alpha1
   version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: starry.blue
+  group: authentik
+  kind: AuthentikCertificateKeyPair
+  path: github.com/SlashNephy/authentik-operator/api/v1alpha1
+  version: v1alpha1
 version: "3"

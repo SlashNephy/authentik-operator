@@ -332,6 +332,22 @@ func (c *client) FindFlowsBySlug(ctx context.Context, slug string) ([]api.Flow, 
 	}, func(flow *api.Flow) bool { return flow.Slug == slug })
 }
 
+func (c *client) GenerateCertificateKeyPair(ctx context.Context, request *api.CertificateGenerationRequest) (*api.CertificateKeyPair, error) {
+	return call("GenerateCertificateKeyPair", c.api.CryptoAPI.CryptoCertificatekeypairsGenerateCreate(ctx).CertificateGenerationRequest(*request).Execute)
+}
+
+func (c *client) PatchCertificateKeyPair(ctx context.Context, uuid string, request *api.PatchedCertificateKeyPairRequest) (*api.CertificateKeyPair, error) {
+	return call("PatchCertificateKeyPair", c.api.CryptoAPI.CryptoCertificatekeypairsPartialUpdate(ctx, uuid).PatchedCertificateKeyPairRequest(*request).Execute)
+}
+
+func (c *client) DeleteCertificateKeyPair(ctx context.Context, uuid string) error {
+	return callNoContent("DeleteCertificateKeyPair", c.api.CryptoAPI.CryptoCertificatekeypairsDestroy(ctx, uuid).Execute)
+}
+
+func (c *client) ListCertificateKeyPairUsers(ctx context.Context, uuid string) ([]api.UsedBy, error) {
+	return call("ListCertificateKeyPairUsers", c.api.CryptoAPI.CryptoCertificatekeypairsUsedByList(ctx, uuid).Execute)
+}
+
 func (c *client) GetCertificateKeyPair(ctx context.Context, uuid string) (*api.CertificateKeyPair, error) {
 	return call("GetCertificateKeyPair", c.api.CryptoAPI.CryptoCertificatekeypairsRetrieve(ctx, uuid).Execute)
 }

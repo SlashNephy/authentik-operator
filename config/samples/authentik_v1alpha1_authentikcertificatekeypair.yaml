@@ -1,0 +1,12 @@
+apiVersion: authentik.starry.blue/v1alpha1
+kind: AuthentikCertificateKeyPair
+metadata:
+  labels:
+    app.kubernetes.io/name: authentik-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: chat-signing
+spec:
+  name: chat-signing
+  algorithm: ECDSA
+  validityDays: 365
+  deletionPolicy: Retain

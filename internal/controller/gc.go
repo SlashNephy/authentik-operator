@@ -106,13 +106,18 @@ func (r *AuthentikApplicationReconciler) requeueAll(ctx context.Context) {
 	go r.sendRoleEvents(events)
 }
 
-// sendRoleEvents sends the events to roleEvents. The reconcile context ends as soon as the reconcile returns, so
-// the sends are bounded by the lifetime of the manager instead and are abandoned once it stops reading.
+// sendRoleEvents sends the events to roleEvents.
 func (r *AuthentikApplicationReconciler) sendRoleEvents(events []event.GenericEvent) {
+	sendGenericEvents(r.roleEvents, r.managerStopped, events)
+}
+
+// sendGenericEvents sends the events to the channel. The reconcile context ends as soon as the reconcile returns,
+// so the sends are bounded by the lifetime of the manager instead and are abandoned once it stops reading.
+func sendGenericEvents(channel chan<- event.GenericEvent, stopped <-chan struct{}, events []event.GenericEvent) {
 	for _, e := range events {
 		select {
-		case r.roleEvents <- e:
-		case <-r.managerStopped:
+		case channel <- e:
+		case <-stopped:
 			return
 		}
 	}

@@ -23,6 +23,7 @@ rules:
   - authentik.starry.blue
   resources:
   - authentikapplications
+  - authentikcertificatekeypairs
   verbs:
   - create
   - delete
@@ -35,12 +36,14 @@ rules:
   - authentik.starry.blue
   resources:
   - authentikapplications/finalizers
+  - authentikcertificatekeypairs/finalizers
   verbs:
   - update
 - apiGroups:
   - authentik.starry.blue
   resources:
   - authentikapplications/status
+  - authentikcertificatekeypairs/status
   verbs:
   - get
   - patch

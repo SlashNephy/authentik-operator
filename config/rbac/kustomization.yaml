@@ -22,6 +22,9 @@ resources:
 # default, aiding admins in cluster management. Those roles are
 # not used by the authentik-operator itself. You can comment the following lines
 # if you do not want those helpers be installed with your Project.
+- authentikcertificatekeypair_admin_role.yaml
+- authentikcertificatekeypair_editor_role.yaml
+- authentikcertificatekeypair_viewer_role.yaml
 - authentikapplication_admin_role.yaml
 - authentikapplication_editor_role.yaml
 - authentikapplication_viewer_role.yaml

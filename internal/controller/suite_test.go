@@ -107,14 +107,20 @@ func run(m *testing.M) int {
 		fmt.Fprintf(os.Stderr, "failed to index the credentials Secret: %v\n", err)
 		return 1
 	}
+	if err := IndexKeyPairName(ctx, informers); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to index the CertificateKeyPair name: %v\n", err)
+		return 1
+	}
 	go func() {
 		if err := informers.Start(ctx); err != nil {
 			fmt.Fprintf(os.Stderr, "failed to start the cache: %v\n", err)
 		}
 	}()
-	if _, err := informers.GetInformer(ctx, &v1alpha1.AuthentikApplication{}); err != nil {
-		fmt.Fprintf(os.Stderr, "failed to start the informer: %v\n", err)
-		return 1
+	for _, object := range []client.Object{&v1alpha1.AuthentikApplication{}, &v1alpha1.AuthentikCertificateKeyPair{}} {
+		if _, err := informers.GetInformer(ctx, object); err != nil {
+			fmt.Fprintf(os.Stderr, "failed to start the informer: %v\n", err)
+			return 1
+		}
 	}
 	indexedClient = &cacheListClient{Client: k8sClient, cache: informers}
 
