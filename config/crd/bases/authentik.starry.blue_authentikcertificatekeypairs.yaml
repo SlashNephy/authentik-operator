@@ -31,7 +31,7 @@ spec:
       type: string
     - jsonPath: .status.certExpiry
       name: Expiry
-      type: date
+      type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
