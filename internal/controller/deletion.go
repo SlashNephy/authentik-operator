@@ -115,7 +115,7 @@ func (r *AuthentikApplicationReconciler) release(ctx context.Context, app *v1alp
 	}
 
 	for _, object := range markers {
-		if err := r.markers().remove(ctx, object); err != nil {
+		if err := r.Markers.remove(ctx, object); err != nil {
 			return err
 		}
 	}

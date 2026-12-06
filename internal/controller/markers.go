@@ -26,27 +26,35 @@ import (
 	"github.com/SlashNephy/authentik-operator/internal/ownership"
 )
 
-// markerCache holds the marker list, which is read at most once per resync interval (docs/spec.md §3.1).
+// MarkerCache holds the marker list, which is read at most once per resync interval (docs/spec.md §3.1).
 // Markers attached by the operator are added to the cached list, so the list stays current between reads.
-type markerCache struct {
+// One cache is shared by every reconciler, because the marker list covers every model.
+type MarkerCache struct {
 	marker *ownership.Marker
 	ttl    time.Duration
 	now    func() time.Time
-	// onRoleRecreated is called when the role UUID changes, so that every marker can be attached again.
-	onRoleRecreated func(ctx context.Context)
+	// roleRecreatedHooks are called when the role UUID changes, so that every marker can be attached again.
+	roleRecreatedHooks []func(ctx context.Context)
 
 	mu      sync.Mutex
 	objects map[ownership.Object]struct{}
 	fetched time.Time
 }
 
-func newMarkerCache(marker *ownership.Marker, ttl time.Duration) *markerCache {
-	return &markerCache{marker: marker, ttl: ttl, now: time.Now}
+// NewMarkerCache returns a cache of the marker list that is read again after ttl.
+func NewMarkerCache(marker *ownership.Marker, ttl time.Duration) *MarkerCache {
+	return &MarkerCache{marker: marker, ttl: ttl, now: time.Now}
+}
+
+// OnRoleRecreated registers a hook that is called when the ownership role was recreated. Hooks must be registered
+// before the cache is used.
+func (c *MarkerCache) OnRoleRecreated(hook func(ctx context.Context)) {
+	c.roleRecreatedHooks = append(c.roleRecreatedHooks, hook)
 }
 
 // refreshLocked reads the marker list when the cached one is missing or older than the resync interval.
 // The caller must hold mu.
-func (c *markerCache) refreshLocked(ctx context.Context) error {
+func (c *MarkerCache) refreshLocked(ctx context.Context) error {
 	if c.objects != nil && c.now().Sub(c.fetched) < c.ttl {
 		return nil
 	}
@@ -58,8 +66,8 @@ func (c *markerCache) refreshLocked(ctx context.Context) error {
 		// Every marker was deleted with the role. Objects recorded in a status are marked again when their
 		// resource is reconciled.
 		logf.FromContext(ctx).Info("Detected a recreated ownership role", "role", c.marker.RoleName(), "previous", previous, "current", current)
-		if c.onRoleRecreated != nil {
-			c.onRoleRecreated(ctx)
+		for _, hook := range c.roleRecreatedHooks {
+			hook(ctx)
 		}
 	}
 	set, err := c.marker.ListManaged(ctx)
@@ -75,7 +83,7 @@ func (c *markerCache) refreshLocked(ctx context.Context) error {
 }
 
 // contains reports whether the cached marker list has the object.
-func (c *markerCache) contains(ctx context.Context, object ownership.Object) (bool, error) {
+func (c *MarkerCache) contains(ctx context.Context, object ownership.Object) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.refreshLocked(ctx); err != nil {
@@ -87,7 +95,7 @@ func (c *markerCache) contains(ctx context.Context, object ownership.Object) (bo
 
 // isManaged reports whether the object carries the marker. An object missing from the cached list is looked up
 // individually, because the cached list does not reflect changes made since it was read.
-func (c *markerCache) isManaged(ctx context.Context, object ownership.Object) (bool, error) {
+func (c *MarkerCache) isManaged(ctx context.Context, object ownership.Object) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.refreshLocked(ctx); err != nil {
@@ -105,7 +113,7 @@ func (c *markerCache) isManaged(ctx context.Context, object ownership.Object) (b
 }
 
 // ensure attaches the marker to the object unless the cached marker list already has it.
-func (c *markerCache) ensure(ctx context.Context, object ownership.Object) error {
+func (c *MarkerCache) ensure(ctx context.Context, object ownership.Object) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.refreshLocked(ctx); err != nil {
@@ -122,7 +130,7 @@ func (c *markerCache) ensure(ctx context.Context, object ownership.Object) error
 }
 
 // remove detaches the marker from the object.
-func (c *markerCache) remove(ctx context.Context, object ownership.Object) error {
+func (c *MarkerCache) remove(ctx context.Context, object ownership.Object) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.marker.Unmark(ctx, object); err != nil {
@@ -134,7 +142,7 @@ func (c *markerCache) remove(ctx context.Context, object ownership.Object) error
 
 // collect reads the marker list again and removes the markers of objects that no longer exist (docs/spec.md §3.9).
 // Each object is checked while holding the lock, so a marker removed by a concurrent deletion is not attached again.
-func (c *markerCache) collect(ctx context.Context) (int, error) {
+func (c *MarkerCache) collect(ctx context.Context) (int, error) {
 	c.mu.Lock()
 	c.objects = nil
 	err := c.refreshLocked(ctx)
@@ -160,7 +168,7 @@ func (c *markerCache) collect(ctx context.Context) (int, error) {
 	return removed, nil
 }
 
-func (c *markerCache) removeIfOrphaned(ctx context.Context, object ownership.Object) (bool, error) {
+func (c *MarkerCache) removeIfOrphaned(ctx context.Context, object ownership.Object) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, ok := c.objects[object]; !ok {

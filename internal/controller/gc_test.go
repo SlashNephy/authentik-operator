@@ -38,12 +38,12 @@ func TestMarkerCollectionRemovesMarkersOfDeletedObjects(t *testing.T) {
 	require.NoError(t, f.authentik.DeleteApplication(t.Context(), f.slug))
 	require.Len(t, f.managed(t), 4)
 
-	removed, err := f.reconciler.markers().collect(t.Context())
+	removed, err := f.reconciler.Markers.collect(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, 3, removed)
 	assert.Equal(t, []ownership.Object{providerObject(ownership.ModelProxyProvider, got.Status.ProviderPK)}, f.managed(t))
 
-	removed, err = f.reconciler.markers().collect(t.Context())
+	removed, err = f.reconciler.Markers.collect(t.Context())
 	require.NoError(t, err)
 	assert.Zero(t, removed, "a second collection finds nothing")
 }
@@ -81,13 +81,15 @@ func TestRoleRecreationRequeuesEveryResource(t *testing.T) {
 	// Buffered, because the resources of other tests are sent as well and nobody receives them.
 	events := make(chan event.GenericEvent, 1024)
 	f.reconciler.roleEvents = events
+	// SetupWithManager registers the hook in the manager.
+	f.reconciler.Markers.OnRoleRecreated(f.reconciler.requeueAll)
 	_, got, err := f.reconcile(t, f.create(t, f.proxySpec()))
 	require.NoError(t, err)
 
 	roles, err := f.authentik.FindRolesByName(t.Context(), testRole)
 	require.NoError(t, err)
 	f.authentik.DeleteRole(roles[0].Pk)
-	_, err = f.reconciler.markers().collect(t.Context())
+	_, err = f.reconciler.Markers.collect(t.Context())
 	require.NoError(t, err)
 
 	// Every resource in the cluster is requeued, including those of other tests.

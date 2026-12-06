@@ -48,7 +48,7 @@ func (c *markerCollector) Start(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
-			removed, err := c.reconciler.markers().collect(ctx)
+			removed, err := c.reconciler.Markers.collect(ctx)
 			if err != nil {
 				log.Error(err, "Failed to remove orphaned markers")
 				continue

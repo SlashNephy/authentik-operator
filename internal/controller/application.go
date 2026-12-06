@@ -54,9 +54,9 @@ func (r *AuthentikApplicationReconciler) observeApplication(ctx context.Context,
 	if status.ApplicationPK == observed.Pk {
 		// The recorded pk shows that the operator created or adopted the Application, so a lost marker is attached
 		// again without the adoption check (docs/spec.md §3.1).
-		return observed, r.markers().ensure(ctx, applicationObject(observed))
+		return observed, r.Markers.ensure(ctx, applicationObject(observed))
 	}
-	managed, err := r.markers().isManaged(ctx, applicationObject(observed))
+	managed, err := r.Markers.isManaged(ctx, applicationObject(observed))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (r *AuthentikApplicationReconciler) observeApplication(ctx context.Context,
 	if err := r.patchStatus(ctx, s); err != nil {
 		return nil, err
 	}
-	return observed, r.markers().ensure(ctx, applicationObject(observed))
+	return observed, r.Markers.ensure(ctx, applicationObject(observed))
 }
 
 // reconcileApplication creates the Application when observed is nil and otherwise repairs its managed fields.
@@ -87,7 +87,7 @@ func (r *AuthentikApplicationReconciler) reconcileApplication(ctx context.Contex
 		if err := r.patchStatus(ctx, s); err != nil {
 			return nil, err
 		}
-		if err := r.markers().ensure(ctx, applicationObject(created)); err != nil {
+		if err := r.Markers.ensure(ctx, applicationObject(created)); err != nil {
 			return nil, err
 		}
 		r.Recorder.Eventf(s.app, nil, corev1.EventTypeNormal, eventReasonCreated, eventActionReconcile, "Created Application %q", created.Slug)

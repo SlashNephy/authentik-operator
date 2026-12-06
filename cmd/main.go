@@ -234,11 +234,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	// One marker cache is shared by every reconciler (docs/spec.md §3.1).
+	markers := controller.NewMarkerCache(marker, resyncInterval)
 	if err := (&controller.AuthentikApplicationReconciler{
 		Client:         mgr.GetClient(),
 		Scheme:         mgr.GetScheme(),
 		Authentik:      authentikClient,
-		Marker:         marker,
+		Markers:        markers,
 		Resolver:       reference.NewResolver(authentikClient, mgr.GetClient()),
 		Recorder:       mgr.GetEventRecorder("authentik-operator"),
 		ResyncInterval: resyncInterval,

@@ -71,7 +71,7 @@ func (r *AuthentikApplicationReconciler) reconcileBindings(ctx context.Context, 
 		if matched[i] != nil || binding == nil {
 			continue
 		}
-		if err := r.markers().ensure(ctx, bindingObject(binding.Pk)); err != nil {
+		if err := r.Markers.ensure(ctx, bindingObject(binding.Pk)); err != nil {
 			return err
 		}
 		matched[i] = binding
@@ -100,7 +100,7 @@ func (r *AuthentikApplicationReconciler) reconcileBindings(ctx context.Context, 
 		if err := r.patchStatus(ctx, s); err != nil {
 			return err
 		}
-		if err := r.markers().ensure(ctx, bindingObject(created.Pk)); err != nil {
+		if err := r.Markers.ensure(ctx, bindingObject(created.Pk)); err != nil {
 			return err
 		}
 		logf.FromContext(ctx).Info("Created PolicyBinding", "uuid", created.Pk, "order", created.Order)
@@ -226,13 +226,13 @@ func (r *AuthentikApplicationReconciler) managedBindings(ctx context.Context, s 
 
 		object := bindingObject(binding.Pk)
 		if slices.Contains(s.app.Status.BindingUUIDs, binding.Pk) {
-			if err := r.markers().ensure(ctx, object); err != nil {
+			if err := r.Markers.ensure(ctx, object); err != nil {
 				return nil, nil, 0, err
 			}
 			managed = append(managed, binding)
 			continue
 		}
-		marked, err := r.markers().contains(ctx, object)
+		marked, err := r.Markers.contains(ctx, object)
 		if err != nil {
 			return nil, nil, 0, err
 		}
@@ -292,7 +292,7 @@ func (r *AuthentikApplicationReconciler) deleteBinding(ctx context.Context, uuid
 	if err := r.Authentik.DeletePolicyBinding(ctx, uuid); err != nil && !errors.Is(err, authentik.ErrNotFound) {
 		return err
 	}
-	if err := r.markers().remove(ctx, bindingObject(uuid)); err != nil {
+	if err := r.Markers.remove(ctx, bindingObject(uuid)); err != nil {
 		return err
 	}
 	logf.FromContext(ctx).Info("Deleted PolicyBinding", "uuid", uuid)
