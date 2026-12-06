@@ -382,7 +382,7 @@ func TestReconcileRepairsDrift(t *testing.T) {
 	binding, err := f.authentik.GetPolicyBinding(ctx, got.Status.BindingUUIDs[0])
 	require.NoError(t, err)
 	_, err = f.authentik.PatchPolicyBinding(ctx, binding.Pk, &api.PatchedPolicyBindingRequest{
-		Target: new(binding.Target), Group: binding.Group, Negate: new(true),
+		Target: new(binding.Target), Group: binding.Group, Negate: new(true), DryRun: new(true),
 	})
 	require.NoError(t, err)
 	f.authentik.takeWrites()
@@ -402,6 +402,7 @@ func TestReconcileRepairsDrift(t *testing.T) {
 	binding, err = f.authentik.GetPolicyBinding(ctx, binding.Pk)
 	require.NoError(t, err)
 	assert.Equal(t, new(false), binding.Negate)
+	assert.Equal(t, new(false), binding.DryRun, "a dry-run Binding does not restrict access, so it is switched back")
 }
 
 func TestReconcileRecreatesDeletedObjects(t *testing.T) {
