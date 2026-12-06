@@ -225,6 +225,7 @@ func TestDiffPolicyBinding(t *testing.T) {
 		Policy: nullableString(nil),
 		User:   nullableInt32(nil),
 		Negate: new(false),
+		DryRun: new(true),
 		Order:  10,
 	}
 
@@ -258,6 +259,17 @@ func TestDiffPolicyBinding(t *testing.T) {
 				Policy: nullableString(nil),
 				Group:  nullableString(nil),
 				User:   nullableInt32(new(int32(42))),
+			},
+		},
+		{
+			name:    "a dry-run change is sent",
+			desired: &api.PatchedPolicyBindingRequest{DryRun: new(false)},
+			want: &api.PatchedPolicyBindingRequest{
+				Target: new("app-pbm-uuid"),
+				Group:  nullableString(new("group-uuid")),
+				Policy: nullableString(nil),
+				User:   nullableInt32(nil),
+				DryRun: new(false),
 			},
 		},
 		{

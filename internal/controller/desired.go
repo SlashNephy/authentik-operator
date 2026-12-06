@@ -330,6 +330,8 @@ func desiredBinding(target string, rule *reference.Rule) *api.PatchedPolicyBindi
 	desired := &api.PatchedPolicyBindingRequest{
 		Target: new(target),
 		Negate: new(rule.Negate),
+		// A dry-run Binding is evaluated but its result is ignored, so it would not restrict access (docs/spec.md §2.4).
+		DryRun: new(false),
 	}
 	switch {
 	case rule.Group != nil:
@@ -350,6 +352,7 @@ func createBindingRequest(desired *api.PatchedPolicyBindingRequest, order int32)
 		User:   desired.User,
 		Target: *desired.Target,
 		Negate: desired.Negate,
+		DryRun: desired.DryRun,
 		Order:  order,
 	}
 }
