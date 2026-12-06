@@ -28,11 +28,14 @@ if ! kubectl -n "${NAMESPACE}" get secret authentik-bootstrap >/dev/null 2>&1; t
     --from-literal=AUTHENTIK_BOOTSTRAP_EMAIL="akadmin@example.com"
 fi
 
+# authentik 2026.11 and later refuse to start without a base URL (AUTHENTIK_WEB__BASE_URL).
+# The in-cluster Service URL is used because it does not depend on the local port-forward port.
 helm upgrade --install "${RELEASE}" authentik \
   --repo https://charts.goauthentik.io \
   --version "${AUTHENTIK_CHART_VERSION}" \
   --namespace "${NAMESPACE}" \
   --values values.yaml \
+  --set "authentik.web.base_url=http://${RELEASE}-server.${NAMESPACE}.svc" \
   --wait --timeout 15m
 
 # The bootstrap token is not usable until the worker has applied the bootstrap blueprint.
