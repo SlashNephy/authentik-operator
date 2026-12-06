@@ -188,6 +188,7 @@ However, the following defaults are applied only when creating a new object.
 | proxy outpost | `{ name: authentik Embedded Outpost }` | Name of the embedded outpost that authentik creates on startup |
 | oauth2 scopes | openid, email, profile | Same as the web UI default |
 | oauth2 signingKey | `authentik Self-signed Certificate` | With the API default (null), tokens are signed with HS256 using the client secret as the key |
+| keyPair validityDays | 365 | `validity_days` is required by the generate API and has no server default. 365 is the initial value that authentik's serializer offers (`initial=365`) (§2.6) |
 | Others | authentik server defaults | |
 
 The authorization flow and the invalidation flow have no defaults and must always be specified in `provider.flows` (§2.2).
@@ -293,7 +294,7 @@ metadata:
 spec:
   name: wiki-signing             # Required. Immutable. CertificateKeyPair name (common_name of the generate API)
   algorithm: ECDSA               # Required. Immutable. See the table below
-  validityDays: 365              # Optional. Minimum 1. Default 365. Used only on creation
+  validityDays: 365              # Optional. Minimum 1. Defaults to 365 on creation (§2.3). Used only on creation
   subjectAltNames: [wiki.example.com]   # Optional. Used only on creation
   deletionPolicy: Retain         # Retain | Delete. §3.10
   adopt: Never                   # Never | IfMatch. §3.10
