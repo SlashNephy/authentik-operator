@@ -122,7 +122,7 @@ type AuthentikCertificateKeyPairStatus struct {
 // +kubebuilder:printcolumn:name="Algorithm",type=string,JSONPath=`.spec.algorithm`
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
 // +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
-// +kubebuilder:printcolumn:name="Expiry",type=date,JSONPath=`.status.certExpiry`
+// +kubebuilder:printcolumn:name="Expiry",type=string,JSONPath=`.status.certExpiry`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // AuthentikCertificateKeyPair generates and manages an authentik CertificateKeyPair.
